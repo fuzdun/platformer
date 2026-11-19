@@ -1,11 +1,13 @@
 package main
 
 import hm "core:container/handle_map"
+import "core:math"
 
 update_geometry :: proc(
     entities: ^Level_Geometry_State,
     pls: Player_State,
-    triggers: Action_Triggers,
+    // triggers: Action_Triggers,
+    input: Input_Attributes,
     collisions: Collision_Log,
     elapsed_time: f32,
     delta_time: f32
@@ -29,7 +31,7 @@ update_geometry :: proc(
     for lg, handle in hm.iterate(&lg_it) {
         #partial switch &v in lg.variant {
         case Shatter_Block:
-            if triggers.restart || triggers.checkpoint {
+            if input.restart_pressed || pls.position.y < -100 {
                 v.shatter_data.crack_time = 0
                 v.shatter_data.smash_time = 0
             }
@@ -42,7 +44,12 @@ update_geometry :: proc(
         }
     }
 
-    if triggers.bunny_hop || triggers.small_hop {
+    jumped := (input.jump_pressed || abs(pls.touch_time - pls.jump_pressed_time) < BUNNY_WINDOW) && pls.jump_enabled
+    beat_window := math.abs(math.round(current_beat_progress) - current_beat_progress)
+    bunny_hopped := jumped && beat_window < TEST_PERFECT_WINDOW
+    small_hopped := jumped && !bunny_hopped && beat_window < TEST_OK_WINDOW
+
+    if bunny_hopped || small_hopped {
         last_touched := pls.last_touched
         last_touched_lg := hm.get(entities, last_touched)
         #partial switch &v in last_touched_lg.variant {

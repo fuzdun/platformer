@@ -5,7 +5,7 @@ import la "core:math/linalg"
 import glm "core:math/linalg/glsl"
 
 
-update_fx :: proc(rs: ^Render_State, pls: Player_State, cs: Camera_State, triggers: Action_Triggers, elapsed_time: f32) {
+update_fx :: proc(rs: ^Render_State, pls: Player_State, cs: Camera_State, input: Input_Attributes, elapsed_time: f32) {
     // cts := pls.contact_state
     on_ground := false
     switch &s in pls.state {
@@ -18,7 +18,13 @@ update_fx :: proc(rs: ^Render_State, pls: Player_State, cs: Camera_State, trigge
     // player vertex displacement
     // -------------------------------------------
     new_tgt_player_vertex_displacement := rs.tgt_player_vertex_displacement
-    if triggers.jump {
+
+    jumped := (input.jump_pressed || abs(pls.touch_time - pls.jump_pressed_time) < BUNNY_WINDOW) && pls.jump_enabled
+    beat_window := math.abs(math.round(current_beat_progress) - current_beat_progress)
+    bunny_hopped := jumped && beat_window < TEST_PERFECT_WINDOW
+    small_hopped := jumped && !bunny_hopped && beat_window < TEST_OK_WINDOW
+
+    if jumped {
         new_tgt_player_vertex_displacement = pls.velocity
     }
     if !on_ground {
@@ -39,19 +45,19 @@ update_fx :: proc(rs: ^Render_State, pls: Player_State, cs: Camera_State, trigge
 
     // crunch_time
     // -------------------------------------------
-    new_crunch_time := triggers.bunny_hop ? elapsed_time : rs.crunch_time
+    new_crunch_time := bunny_hopped ? elapsed_time : rs.crunch_time
 
     // crunch pt
     // -------------------------------------------
     new_crunch_pt := rs.crunch_pt
-    if triggers.bunny_hop {
+    if bunny_hopped {
         new_crunch_pt = pls.position
     }
 
     // screen ripple
     // -------------------------------------------
     new_screen_ripple_pt := rs.screen_ripple_pt
-    if triggers.bunny_hop {
+    if bunny_hopped {
         proj_mat := construct_camera_matrix(cs)
         proj_ppos := la.matrix_mul_vector(proj_mat, [4]f32{
             new_crunch_pt.x,
@@ -86,7 +92,7 @@ update_fx :: proc(rs: ^Render_State, pls: Player_State, cs: Camera_State, trigge
             splash_idx += 1
         }
     }
-    if triggers.bunny_hop {
+    if bunny_hopped {
         new_splash := cs.position + la.normalize0(pls.position - cs.position) * 10000.0;
         append(&rs.screen_splashes, [4]f32{
             new_splash.x,
