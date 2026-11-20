@@ -5,7 +5,7 @@ import "core:math"
 import hm "core:container/handle_map"
 
 
-update_game :: proc(gs: ^Game_State, lgs: ^Level_Geometry_State, pls: Player_State, input: Input_Attributes, collisions: Collision_Log, elapsed_time: f32, delta_time: f32) {
+update_game :: proc(gs: ^Game_State, lgs: ^Level_Geometry_State, pls: Player_State, triggers: Action_Triggers, collisions: Collision_Log, elapsed_time: f32, delta_time: f32) {
     // cts := pls.contact_state.state
     on_ground := false
     switch s in pls.state {
@@ -22,15 +22,15 @@ update_game :: proc(gs: ^Game_State, lgs: ^Level_Geometry_State, pls: Player_Sta
     new_intensity := gs.intensity
     new_tgt_intensity := gs.tgt_intensity
 
-    jumped := (input.jump_pressed || abs(pls.touch_time - pls.jump_pressed_time) < BUNNY_WINDOW) && pls.jump_enabled
-    beat_window := math.abs(math.round(current_beat_progress) - current_beat_progress)
-    bunny_hopped := jumped && beat_window < TEST_PERFECT_WINDOW
-    small_hopped := jumped && !bunny_hopped && beat_window < TEST_OK_WINDOW
+    // jumped := (input.jump_pressed || abs(pls.touch_time - pls.jump_pressed_time) < BUNNY_WINDOW) && pls.jump_enabled
+    // beat_window := math.abs(math.round(current_beat_progress) - current_beat_progress)
+    // bunny_hopped := jumped && beat_window < TEST_PERFECT_WINDOW
+    // small_hopped := jumped && !bunny_hopped && beat_window < TEST_OK_WINDOW
 
-    if small_hopped {
+    if triggers.small_hop {
         new_tgt_intensity += 0.45
         // new_tgt_intensity += 0.05
-    } else if bunny_hopped {
+    } else if triggers.bunny_hop {
         new_tgt_intensity += 0.65
         // new_tgt_intensity += 0.1
     }
@@ -65,7 +65,7 @@ update_game :: proc(gs: ^Game_State, lgs: ^Level_Geometry_State, pls: Player_Sta
         new_checkpoint_t = elapsed_time 
     }
 
-    if input.restart_pressed  {
+    if triggers.restart  {
         new_sector = 0
         new_time_remaining = TIME_LIMIT
         new_score = 0
@@ -82,7 +82,7 @@ update_game :: proc(gs: ^Game_State, lgs: ^Level_Geometry_State, pls: Player_Sta
         new_time_mult = math.lerp(gs.time_mult, f32(1.0), f32(0.03))
     }
 
-    if bunny_hopped {
+    if triggers.bunny_hop {
         // new_time_mult = BUNNY_HOP_TIME_MULT - (1.0 - pls.spin_state.spin_amt) * BUNNY_SPIN_TIME_VARIANCE
     }
 

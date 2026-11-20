@@ -21,80 +21,12 @@ set_state :: proc(pls: ^Player_State, next: Mode_State) {
     }
 }
 
-get_collisions :: proc (
-    pls: Player_State,
-    lgs: ^Level_Geometry_State,
-    physics_map: []Physics_Segment,
-    et: f32,
-    dt: f32,
-) -> (
-    collided: bool,
-    collision: Collision,
-    got_contact: bool = false
-){
-    player_velocity := pls.velocity * dt
-    player_velocity_len := la.length(player_velocity)
-    player_velocity_normal := la.normalize(player_velocity)
-    ppos_end := pls.position + player_velocity
-
-    segment_idx := 0 // should determine this based on entity location
-    segment := physics_map[segment_idx]
-
-    earliest_coll_t: f32 = 1000.0
-    for collider in segment {
-        lg,_ := hm.get(lgs, collider.id) 
-        // check AABB collision
-        if sphere_aabb_collision(pls.position, PLAYER_SPHERE_SQ_RADIUS, collider.aabb) {
-            for i := 0; i < len(collider.indices); i += 3 {
-                triangle_indices := collider.indices[i:i+3]
-                t0 := collider.vertices[triangle_indices[0]]
-                t1 := collider.vertices[triangle_indices[1]]
-                t2 := collider.vertices[triangle_indices[2]]
-                // check for triangle collision and surface contact
-                did_collide, t, normal, contact := player_triangle_collision(
-                    pls.position,
-                    PLAYER_SPHERE_RADIUS,
-                    t0, t1, t2,
-                    player_velocity,
-                    player_velocity_len,
-                    player_velocity_normal,
-                    ppos_end,
-                    pls.contact_ray,
-                    CONTACT_RAY_LEN2,
-                )
-                // update closest collision
-                if did_collide && t < earliest_coll_t {
-                    collided = true
-                    got_contact = true
-                    earliest_coll_t = t
-                    collided_surface: Surface_Type
-                    if normal.y >= NORMAL_Y_MIN_GROUND {
-                        collided_surface = .GROUND
-                    } else if normal.y >= NORMAL_Y_MIN_SLOPE {
-                        collided_surface = .SLOPE
-                    } else {
-                        collided_surface = .WALL
-                    }
-                    collision.id = collider.id
-                    collision.normal = normal
-                    collision.t = t
-                    collision.surface = collided_surface
-                }
-                // add contact
-                if contact {
-                    got_contact = true
-                }
-            }
-        }
-    }
-    return
-}
-
 update_player :: proc(
     entities: ^Level_Geometry_State,
     pls: ^Player_State,
     gs: Game_State,
     input: Input_Attributes,
+    triggers: Action_Triggers,
     physics_map: []Physics_Segment,
     elapsed_time: f32,
     delta_time: f32
@@ -103,16 +35,9 @@ update_player :: proc(
 ) {
     pls.prev_position = pls.position
 
-    if input.jump_pressed && !pls.jump_held {
-        pls.jump_pressed_time = elapsed_time
-    }
+    pls.jump_pressed_time = triggers.jump_pressed_time
 
     pls.jump_held = input.jump_pressed
-
-    jumped := (input.jump_pressed || abs(pls.touch_time - pls.jump_pressed_time) < BUNNY_WINDOW) && pls.jump_enabled
-    beat_window := math.abs(math.round(current_beat_progress) - current_beat_progress)
-    bunny_hopped := jumped && beat_window < TEST_PERFECT_WINDOW
-    small_hopped := jumped && !bunny_hopped && beat_window < TEST_OK_WINDOW
 
     // #####################################################
     // PRE VELOCITY
@@ -148,13 +73,11 @@ update_player :: proc(
         // pls.velocity.xy = la.clamp_length(pls.velocity.xy, MAX_PLAYER_SPEED)
 
         
-        // jump if enabled and jump input within window of touching surface
-        if jumped {
+        if triggers.jump {
             pls.jump_enabled = false
             jump_start := current_beat_progress
             jump_end: f32
-            // if small hopped or bunny hopped
-            if small_hopped || bunny_hopped {
+            if triggers.small_hop || triggers.bunny_hop {
                 jump_end = math.round(current_beat_progress) + TEST_JUMP_BEAT_COUNT
             } else {
                 raw_jump_end := current_beat_progress + TEST_JUMP_BEAT_COUNT
@@ -187,51 +110,126 @@ update_player :: proc(
     // APPLY VELOCITY, HANDLE COLLISIONS
     // #####################################################
 
+    get_collisions :: proc (
+        pls: Player_State,
+        lgs: ^Level_Geometry_State,
+        physics_map: []Physics_Segment,
+        et: f32,
+        dt: f32,
+    ) -> (
+        // collided: bool,
+        collision: Collision,
+        got_contact: bool = false
+    ){
+        player_velocity := pls.velocity * dt
+        player_velocity_len := la.length(player_velocity)
+        player_velocity_normal := la.normalize(player_velocity)
+        ppos_end := pls.position + player_velocity
+
+        segment_idx := 0 // should determine this based on entity location
+        segment := physics_map[segment_idx]
+
+        earliest_coll_t: f32 = 1000.0
+        for collider in segment {
+            lg,_ := hm.get(lgs, collider.id) 
+            // check AABB collision
+            if sphere_aabb_collision(pls.position, PLAYER_SPHERE_SQ_RADIUS, collider.aabb) {
+                for i := 0; i < len(collider.indices); i += 3 {
+                    triangle_indices := collider.indices[i:i+3]
+                    t0 := collider.vertices[triangle_indices[0]]
+                    t1 := collider.vertices[triangle_indices[1]]
+                    t2 := collider.vertices[triangle_indices[2]]
+                    // check for triangle collision and surface contact
+                    did_collide, t, normal, contact := player_triangle_collision(
+                        pls.position,
+                        PLAYER_SPHERE_RADIUS,
+                        t0, t1, t2,
+                        player_velocity,
+                        player_velocity_len,
+                        player_velocity_normal,
+                        ppos_end,
+                        pls.contact_ray,
+                        CONTACT_RAY_LEN2,
+                    )
+                    // update closest collision
+                    if did_collide && t < earliest_coll_t {
+                        got_contact = true
+                        earliest_coll_t = t
+                        collided_surface: Surface_Type
+                        if normal.y >= NORMAL_Y_MIN_GROUND {
+                            collided_surface = .GROUND
+                        } else if normal.y >= NORMAL_Y_MIN_SLOPE {
+                            collided_surface = .SLOPE
+                        } else {
+                            collided_surface = .WALL
+                        }
+                        collision.id = collider.id
+                        collision.normal = normal
+                        collision.t = t
+                        collision.surface = collided_surface
+                    }
+                    // add contact
+                    if contact {
+                        got_contact = true
+                    }
+                }
+            }
+        }
+        return
+    }
+
+
     collision_ids := make(map[Handle]Collision, context.temp_allocator)
     collision: Collision
     contact: bool
-    collided: bool
-    last_collision: Collision
-    collided, last_collision, contact = get_collisions(
+    new_collision: Collision
+    new_collision, contact = get_collisions(
         pls^, entities, physics_map,
         elapsed_time, delta_time
     )
+    if new_collision.id != Null_Handle {
+        new_collision.type = triggers.bunny_hop || triggers.small_hop ? .HOP : .CONTACT
+        collision = new_collision
+    }
     init_velocity_len := la.length(pls.velocity)
     remaining_vel := init_velocity_len * delta_time
     target_z := pls.position.z + pls.velocity.z * delta_time
     if remaining_vel > 0 {
         velocity_normal := la.normalize(pls.velocity)
         loops := 0
-        for collided && loops < 10 {
-            collision = last_collision
-            collided_lg := hm.get(entities, last_collision.id)
+        for new_collision.id != Null_Handle && loops < 10 {
+            collided_lg := hm.get(entities, new_collision.id)
             loops += 1
-            collision_ids[last_collision.id] = last_collision
+            collision_ids[new_collision.id] = new_collision
 
             collision_type := Collision_Type.CONTACT
 
             // if small hopped or bunny hopped
-            if small_hopped || bunny_hopped {
+            if triggers.small_hop || triggers.bunny_hop {
                 collision_type = .HOP
             }
 
-            pls.position += (remaining_vel * (last_collision.t) - GROUND_BUFFER) * velocity_normal
-            remaining_vel *= 1.0 - last_collision.t
+            pls.position += (remaining_vel * (new_collision.t) - GROUND_BUFFER) * velocity_normal
+            remaining_vel *= 1.0 - new_collision.t
 
             if .Hazardous in collided_lg.attributes {
                 remaining_vel = DAMAGE_VELOCITY
-                velocity_normal -= la.dot(velocity_normal, last_collision.normal) * last_collision.normal * 1.25 
+                velocity_normal -= la.dot(velocity_normal, new_collision.normal) * new_collision.normal * 1.25 
             } else {
-                velocity_normal -= la.dot(velocity_normal, last_collision.normal) * last_collision.normal
+                velocity_normal -= la.dot(velocity_normal, new_collision.normal) * new_collision.normal
             }
 
             remaining_vel *= (target_z - pls.position.z) / (velocity_normal.z * remaining_vel)
 
             pls.velocity = (velocity_normal * remaining_vel) / delta_time
-            collided, last_collision, contact = get_collisions(
+            new_collision, contact = get_collisions(
                 pls^, entities, physics_map,
                 elapsed_time, delta_time
             )
+            if new_collision.id != Null_Handle {
+                new_collision.type = triggers.bunny_hop || triggers.small_hop ? .HOP : .CONTACT
+                collision = new_collision
+            }
         }
         pls.position += velocity_normal * remaining_vel
         pls.velocity = velocity_normal * init_velocity_len
@@ -243,7 +241,6 @@ update_player :: proc(
     // POST COLLISION 
     // #####################################################
 
-    on_ground := false
     #partial switch &state in pls.state {
     case On_Surface:
         if !contact {
@@ -252,29 +249,41 @@ update_player :: proc(
         } else {
             jump_button_pressed := input.jump_pressed
             pls.jump_enabled = pls.jump_enabled || (!jump_button_pressed && state.surface_type == .GROUND)
-            on_ground = true
         }
-    }
-    if !on_ground && collided_this_frame {
-        if pls.last_touched != collision.id {
-            pls.touch_time = elapsed_time
+    case Jumping:
+        if collided_this_frame {
+            if pls.last_touched != collision.id {
+                pls.touch_time = elapsed_time
+            }
+            pls.last_touched = collision.id
+            pls.contact_ray = -collision.normal * CONTACT_RAY_LEN 
+            set_state(pls, On_Surface{
+                surface_type = collision.surface,
+            })
         }
-        pls.last_touched = collision.id
-        pls.contact_ray = -collision.normal * CONTACT_RAY_LEN 
-        set_state(pls, On_Surface{
-            surface_type = collision.surface,
-        })
+    case Airborne:
+        if collided_this_frame {
+            if pls.last_touched != collision.id {
+                pls.touch_time = elapsed_time
+            }
+            pls.last_touched = collision.id
+            pls.contact_ray = -collision.normal * CONTACT_RAY_LEN 
+            set_state(pls, On_Surface{
+                surface_type = collision.surface,
+            })
+        }
+
     }
 
     // handle checkpoint / restart
     // -------------------------------------------
-    if input.restart_pressed {
+    if triggers.restart {
         pls.velocity = [3]f32{0, 0, 0}
         pls.position = INIT_PLAYER_POS
         set_state(pls, Airborne {})
     }
 
-    if pls.position.y < -100 {
+    if triggers.checkpoint {
         pls.velocity = [3]f32{0, 0, 0}
         pls.position = [3]f32{pls.position.x, 25, pls.position.z}
         set_state(pls, Airborne{})

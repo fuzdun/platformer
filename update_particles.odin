@@ -12,7 +12,8 @@ update_particles :: proc(
     bs: Buffer_State,
     collisions: Collision_Log,
     physics_map: []Physics_Segment,
-    input: Input_Attributes,
+    // input: Input_Attributes,
+    triggers: Action_Triggers,
     pls: Player_State,
     elapsed_time: f32,
     delta_time: f32,
@@ -52,11 +53,7 @@ update_particles :: proc(
         particle_info.vel -= la.dot(spc.normal, particle_info.vel) * spc.normal * 1.5
     }
 
-    jumped := (input.jump_pressed || abs(pls.touch_time - pls.jump_pressed_time) < BUNNY_WINDOW) && pls.jump_enabled
-    beat_window := math.abs(math.round(current_beat_progress) - current_beat_progress)
-    bunny_hopped := jumped && beat_window < TEST_PERFECT_WINDOW
-
-    if bunny_hopped {
+    if triggers.bunny_hop {
         normalized_contact_ray := la.normalize0(pls.contact_ray)
         surface_ortho1 := la.vector3_orthogonal(normalized_contact_ray)
         surface_ortho2 := la.cross(normalized_contact_ray, surface_ortho1)

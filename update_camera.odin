@@ -2,7 +2,7 @@ package main
 
 import "core:math"
 
-update_camera :: proc(cs: ^Camera_State, pls: Player_State, gs: Game_State, input: Input_Attributes) {
+update_camera :: proc(cs: ^Camera_State, pls: Player_State, gs: Game_State, triggers: Action_Triggers) {
     // cts := pls.contact_state.state
     on_surface := false
     switch s in pls.state {
@@ -43,7 +43,7 @@ update_camera :: proc(cs: ^Camera_State, pls: Player_State, gs: Game_State, inpu
     fov_mod := camera_mode.fov_mod * gs.intensity
     new_fov := math.lerp(cs.fov, FOV + fov_mod, f32(0.1))
 
-    if input.restart_pressed || pls.position.y < -100 {
+    if triggers.restart || triggers.checkpoint {
         new_pos = pls.position + camera_mode.pos_offset
         new_target = camera_target + [3]f32{0, camera_mode.tgt_y_offset, 0}
     }

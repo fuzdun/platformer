@@ -44,6 +44,7 @@ gameplay_update :: proc(
     }
 
     input_attributes := get_input_attributes(is, elapsed_time, f32(delta_time))
+    player_action_triggers := get_player_action_triggers(input_attributes, pls^, elapsed_time, delta_time)
 
     // mutate player state (pls)
     collisions := update_player(
@@ -51,6 +52,7 @@ gameplay_update :: proc(
         pls,
         gs^,
         input_attributes,
+        player_action_triggers,
         physics_map,
         elapsed_time,
         delta_time
@@ -62,7 +64,7 @@ gameplay_update :: proc(
         bs,
         collisions,
         physics_map,
-        input_attributes,
+        player_action_triggers,
         pls^,
         elapsed_time,
         delta_time,
@@ -73,7 +75,7 @@ gameplay_update :: proc(
         rs,
         pls^,
         cs^,
-        input_attributes,
+        player_action_triggers,
         elapsed_time
     )
 
@@ -81,7 +83,7 @@ gameplay_update :: proc(
     update_geometry(
         lgs,
         pls^,
-        input_attributes,
+        player_action_triggers,
         collisions,
         elapsed_time,
         delta_time
@@ -92,7 +94,7 @@ gameplay_update :: proc(
         gs,
         lgs,
         pls^,
-        input_attributes,
+        player_action_triggers,
         collisions,
         elapsed_time,
         delta_time
@@ -103,7 +105,7 @@ gameplay_update :: proc(
         cs,
         pls^,
         gs^,
-        input_attributes
+        player_action_triggers
     )
 }
 
