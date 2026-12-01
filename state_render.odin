@@ -8,8 +8,10 @@ import la "core:math/linalg"
 import glm "core:math/linalg/glsl"
 import hm "core:container/handle_map"
 
-OUTER_TESSELLATION_AMT :: 3.0
-INNER_TESSELLATION_AMT :: 3.0
+// OUTER_TESSELLATION_AMT :: 3.0
+// INNER_TESSELLATION_AMT :: 3.0
+OUTER_TESSELLATION_AMT :: 1.0
+INNER_TESSELLATION_AMT :: 0.0
 
 I_MAT :: glm.mat4(1.0)
 

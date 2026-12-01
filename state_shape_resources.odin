@@ -1,6 +1,7 @@
 package main
 
 import glm "core:math/linalg/glsl"
+import "base:runtime"
 
 SHAPE_FILENAME := [SHAPE]string {
     .CUBE = "basic_cube",
@@ -67,8 +68,8 @@ Vertex :: struct{
 }
 
 Shape_Data :: struct {
-    vertices: []Vertex,
-    indices: []u32
+    vertices: [dynamic]Vertex,
+    indices: [dynamic]u32
 }
 
 Char_Tex :: struct {
@@ -87,4 +88,49 @@ free_shape_resources :: proc(sr: Shape_Resources) {
     delete(sr.player_fill_indices)
     delete(sr.player_outline_indices)
 }
+
+triforce_tessellate_shape_data :: proc(sd: ^Shape_Data) {
+    // out_vertices := make([dynamic]Vertex, alloc)
+    // out_indices := make([dynamic]u32, alloc)
+    // copy(out_vertices[:], sd.vertices[:])
+    // copy(out_indices[:], sd.indices[:])
+    // delete(sd.vertices)
+    // delete(sd.indices)
+    edge_map := make(map[u32]u32, context.temp_allocator)
+    vc := u32(len(sd.vertices))
+    init_indices_count := len(sd.indices)
+    loops := 0
+    for i := 0; i < init_indices_count && loops < 20; i += 3 {
+        loops += 1
+        new_indices: [3]u32
+        for j in 0..<3 {
+            idx1 := sd.indices[i + j]
+            idx2 := sd.indices[i + (j + 1) % 3]
+            edge_i := min(idx1, idx2) * vc + max(idx1, idx2)
+            if edge_i not_in edge_map {
+                edge_map[edge_i] = u32(len(sd.vertices))
+                v1 := sd.vertices[idx1]
+                v2 := sd.vertices[idx2]
+                v := Vertex {
+                    pos = (v1.pos + v2.pos) / 2.0,
+                    uv = (v1.uv + v2.uv) / 2.0,
+                    normal = (v1.normal + v2.normal) / 2.0
+                }
+                append(&sd.vertices, v)
+            }
+            new_indices[j] = edge_map[edge_i]
+        }
+        append(&sd.indices, new_indices[0], sd.indices[i + 1], new_indices[1])
+        append(&sd.indices, new_indices[1], sd.indices[i + 2], new_indices[2])
+        append(&sd.indices, new_indices[2], sd.indices[i],     new_indices[0])
+        sd.indices[i]     = new_indices[0]
+        sd.indices[i + 1] = new_indices[1]
+        sd.indices[i + 2] = new_indices[2]
+    }
+    // out.vertices = out_vertices
+    // out.indices = out_indices
+    // return out
+}
+
+
 

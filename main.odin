@@ -191,10 +191,13 @@ main :: proc() {
 
     add_player_sphere_data(&sr.player_vertices, &sr.player_fill_indices, &sr.player_outline_indices, perm_arena_alloc)
     for shape in SHAPE {
-        if ok := load_glb_model(shape, &sr, &phs, perm_arena_alloc); ok {
+        if ok := load_glb_model(shape, &sr, &phs, 1, perm_arena_alloc); ok {
             fmt.println("loaded", shape) 
         }
     }
+    // for shape in SHAPE {
+    //     triforce_tessellate_shape_data(sr.level_geometry[shape], perm_arena_alloc)
+    // }
     for &v in sr.level_geometry[.SPIN_TRAIL].vertices {
         v.pos.yz *= 10.0
         v.pos.x *= .5

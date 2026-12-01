@@ -153,7 +153,7 @@ float udTriangle( in vec3 v1, in vec3 v2, in vec3 v3, in vec3 p )
 }
 
 #define RING_COUNT 12.0
-#define RING_SIZE 6.0
+#define RING_SIZE 20.0
 #define RING_PHASE_OFFSET 0.6
 #define RING_WAVE_SIZE 2.5
 

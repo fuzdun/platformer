@@ -54,23 +54,23 @@ update_particles :: proc(
     }
 
     if triggers.bunny_hop {
-        normalized_contact_ray := la.normalize0(pls.contact_ray)
-        surface_ortho1 := la.vector3_orthogonal(normalized_contact_ray)
-        surface_ortho2 := la.cross(normalized_contact_ray, surface_ortho1)
-        particle_count := 500
-        for idx in 0..<particle_count {
-            spawn_angle := rnd.float32() * math.PI * 2.0
-            spawn_vector := (math.sin(spawn_angle) * surface_ortho1 + math.cos(spawn_angle) * surface_ortho2 - normalized_contact_ray * (rnd.float32() * 0.5 + 0.10)) * 2.75
-            particle_info: Particle_Info = {
-                spawn_vector * 50.0 * rnd.float32() + 0.2,
-                1.2,
-                f32(elapsed_time),
-                (rnd.float32() * 800) + 3000
-            }
-            spawn_pos := pls.position + la.normalize0([3]f32{spawn_vector.x, 0.1, spawn_vector.z}) * 0.5
-            ptcls.player_burst_particles.particle_info[ptcls.player_burst_particles.particles.insert_at] = particle_info
-            ring_buffer_push(&ptcls.player_burst_particles.particles, Particle{spawn_pos.x, spawn_pos.y, spawn_pos.z, 0})
-        }
+        // normalized_contact_ray := la.normalize0(pls.contact_ray)
+        // surface_ortho1 := la.vector3_orthogonal(normalized_contact_ray)
+        // surface_ortho2 := la.cross(normalized_contact_ray, surface_ortho1)
+        // particle_count := 500
+        // for idx in 0..<particle_count {
+        //     spawn_angle := rnd.float32() * math.PI * 2.0
+        //     spawn_vector := (math.sin(spawn_angle) * surface_ortho1 + math.cos(spawn_angle) * surface_ortho2 - normalized_contact_ray * (rnd.float32() * 0.5 + 0.10)) * 2.75
+        //     particle_info: Particle_Info = {
+        //         spawn_vector * 50.0 * rnd.float32() + 0.2,
+        //         1.2,
+        //         f32(elapsed_time),
+        //         (rnd.float32() * 800) + 3000
+        //     }
+        //     spawn_pos := pls.position + la.normalize0([3]f32{spawn_vector.x, 0.1, spawn_vector.z}) * 0.5
+        //     ptcls.player_burst_particles.particle_info[ptcls.player_burst_particles.particles.insert_at] = particle_info
+        //     ring_buffer_push(&ptcls.player_burst_particles.particles, Particle{spawn_pos.x, spawn_pos.y, spawn_pos.z, 0})
+        // }
     }
 
     particle_count := ptcls.player_burst_particles.particles.len

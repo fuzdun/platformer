@@ -270,11 +270,13 @@ init_opengl_mesh_rendering :: proc(bs: ^Buffer_State, ptcls: Particle_State, sr:
     element_array_vertices := make([dynamic]Vertex, context.temp_allocator)
     element_array_indices := make([dynamic]u32, context.temp_allocator)
     for shape in SHAPE {
+        fmt.println(shape)
         sd := sr.level_geometry[shape]
+        fmt.println(u32(len(element_array_indices)))
         sr.vertex_offsets[int(shape)] = u32(len(element_array_vertices))
         sr.index_offsets[int(shape)] = u32(len(element_array_indices))
-        append(&element_array_indices, ..sd.indices)
-        append(&element_array_vertices, ..sd.vertices)
+        append(&element_array_indices, ..sd.indices[:])
+        append(&element_array_vertices, ..sd.vertices[:])
     }
 
     gl.BindBuffer(gl.ARRAY_BUFFER, bs.standard_vbo)
